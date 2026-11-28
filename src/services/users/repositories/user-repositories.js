@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 
 class UserRepositories {
   constructor() {
-    this.pool = new Pool();
+    this._pool = new Pool();
   }
 
   async createUser({ username, password, fullname }) {
@@ -44,25 +44,36 @@ class UserRepositories {
     return result.rows[0];
   }
 
+  async getUsersByUsername(username) {
+    const query = {
+      text: 'SELECT id, username, fullname FROM users WHERE username LIKE $1',
+      values: [`%${username}%`],
+    };
+    const result = await this._pool.query(query);
+    return result.rows;
+  }
+
   async verifyUserCredential(username, password) {
     const query = {
       text: 'SELECT id, password FROM users WHERE username = $1',
       values: [username],
     };
 
-    const user = await this._pool.query(query);
+    const {
+      rows: [user],
+    } = await this._pool.query(query);
     if (!user) {
       return null;
     }
 
-    const { id, password: hashedPassword } = user.rows[0];
-    const isPasswordNatch = await bcrypt.compare(password, hashedPassword);
+    const { id, password: hashedPassword } = user;
+    const isPasswordMatch = await bcrypt.compare(password, hashedPassword);
 
-    if (!isPasswordNatch) {
+    if (!isPasswordMatch) {
       return null;
     }
     return id;
   }
 }
 
-export default UserRepositories;
+export default new UserRepositories();
